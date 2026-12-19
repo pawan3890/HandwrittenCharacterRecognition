@@ -2,11 +2,13 @@
 
     python predict.py page.jpg                   # read every line of writing (letters + digits)
     python predict.py numbers.png --data mnist   # digits-only model, best for pure numbers
-    python predict.py                            # random test images, drawn as text art
+    python predict.py page.jpg --expect "Hello 2026"   # also print how much was read correctly
+    python predict.py                            # random test images as text art + test-set accuracy
 
 Works best on dark writing on plain light paper with the characters not touching.
 """
 import argparse
+import difflib
 import os
 import sys
 
@@ -147,7 +149,15 @@ def show(img, probs, classes, label=None):
     print(f"{guess}   next: {others}{truth}\n")
 
 
-def read_image(path, model, data):
+def match(got, expected, classes):
+    """How many expected characters were read, in order. Spaces are ignored, and a lowercase
+    letter the model has no class for (c, o, s...) counts as its capital."""
+    want = "".join(c if c in classes else c.upper() for c in expected if not c.isspace())
+    blocks = difflib.SequenceMatcher(None, got, want, autojunk=False).get_matching_blocks()
+    return sum(b.size for b in blocks), len(want)
+
+
+def read_image(path, model, data, expect=None):
     """Print the text found in one image (or the character with its drawing if there is only one)."""
     classes = DATASETS[data]["classes"]
     lines = find_lines(read_ink(path))
@@ -157,13 +167,18 @@ def read_image(path, model, data):
         return
     imgs = np.stack([to_input(c, data) for c in crops])
     probs = model.predict(imgs, verbose=0)
+    text = "".join(classes[k] for k in probs.argmax(axis=1))
     if len(crops) == 1:
         show(imgs[0], probs[0], classes)
-        return
-    it = iter(probs.argmax(axis=1))
-    for n, line in enumerate(lines, 1):
-        print(f"  line {n}: " + "".join(" " if c is None else classes[next(it)] for c in line))
-    print(f"  ({len(crops)} characters, average confidence {probs.max(axis=1).mean():.0%})\n")
+    else:
+        it = iter(text)
+        for n, line in enumerate(lines, 1):
+            print(f"  line {n}: " + "".join(" " if c is None else next(it) for c in line))
+        print(f"  ({len(crops)} characters, average confidence {probs.max(axis=1).mean():.0%})")
+    if expect:
+        ok, total = match(text, expect, classes)
+        print(f"  Matched {ok}/{total} expected characters ({ok / max(total, 1):.1%})")
+    print()
 
 
 def main():
@@ -172,6 +187,8 @@ def main():
     parser.add_argument("--data", choices=DATASETS, default="emnist",
                         help="emnist = letters + digits (default), mnist = digits only")
     parser.add_argument("-n", type=int, default=5, help="random test images to show when no files are given")
+    parser.add_argument("--expect", metavar="TEXT",
+                        help="what is really written in the image; prints how much of it was read correctly")
     args = parser.parse_args()
 
     path = model_path(args.data)
@@ -182,8 +199,13 @@ def main():
     if not args.images:
         _, (x_te, y_te) = load(args.data)
         idx = np.random.default_rng().choice(len(x_te), args.n, replace=False)
-        for i, p in zip(idx, model.predict(x_te[idx], verbose=0)):
+        probs = model.predict(x_te[idx], verbose=0)
+        for i, p in zip(idx, probs):
             show(x_te[i], p, DATASETS[args.data]["classes"], y_te[i])
+        hits = (probs.argmax(axis=1) == y_te[idx]).sum()
+        print(f"Matched {hits}/{args.n} characters shown above ({hits / args.n:.0%})")
+        right = model.predict(x_te, batch_size=512, verbose=0).argmax(axis=1) == y_te
+        print(f"Whole {args.data.upper()} test set: {right.sum()}/{len(right)} correct ({right.mean():.2%})")
         return
 
     for path in args.images:
@@ -192,7 +214,7 @@ def main():
             print("  skipped: file not found\n")
             continue
         try:
-            read_image(path, model, args.data)
+            read_image(path, model, args.data, args.expect)
         except UnidentifiedImageError:
             print("  skipped: not a readable image (use png, jpg, bmp, gif or webp)\n")
 

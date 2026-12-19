@@ -67,6 +67,15 @@ total = sum(len(e) for e in expected)
 assert chars >= 0.9 * total, f"page: {chars}/{total} characters, expected {expected} got {got}"
 print(f"ok  page: 3 lines and word gaps found, {chars}/{total} characters right")
 
-# 3) A blank page has no writing.
+# 3) Match score: spaces ignored, merged lowercase letters count as capitals, extra characters cost nothing.
+from predict import match  # noqa: E402
+from train import DATASETS  # noqa: E402
+
+letters = DATASETS["emnist"]["classes"]
+assert match("AQBbCC", "Aa Bb Cc", letters) == (5, 6)
+assert match("AaBbCCq8", "Aa Bb Cc", letters) == (6, 6)
+print("ok  match score")
+
+# 4) A blank page has no writing.
 assert read(save(np.zeros((60, 60)))) == []
 print("ok  blank page has no writing")

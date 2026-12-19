@@ -36,10 +36,9 @@ def read_ink(path):
     # Paper brightness estimated by a heavy blur; dividing by it removes uneven lighting.
     paper = np.asarray(gray.filter(ImageFilter.GaussianBlur(max(g.shape) / 25)), "float32") / 255
     ink = np.clip(1 - g / np.maximum(paper, 1e-3), 0, 1)
+    # Ruled lines and margins are dropped later, blob by blob (find_lines); erasing whole
+    # rows here also erased dense lines of handwriting.
     ink[ink < max(otsu(ink), 0.15)] = 0
-    # Ruled notebook lines: rows/columns where "ink" runs across most of the page.
-    ink[(ink > 0).mean(axis=1) > 0.4, :] = 0
-    ink[:, (ink > 0).mean(axis=0) > 0.4] = 0
     return ink
 
 

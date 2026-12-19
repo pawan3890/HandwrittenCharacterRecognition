@@ -43,7 +43,9 @@ def to_mnist(path):
 
 
 def ascii_art(img):
-    return "\n".join("".join(SHADES[int(v * (len(SHADES) - 1))] * 2 for v in row) for row in img[..., 0])
+    # rstrip: trailing spaces make rows wrap into blank lines in narrow terminals
+    rows = ("".join(SHADES[int(v * (len(SHADES) - 1))] * 2 for v in row).rstrip() for row in img[..., 0])
+    return "\n".join(rows)
 
 
 def show(img, probs, label=None):

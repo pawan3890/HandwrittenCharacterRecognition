@@ -16,10 +16,12 @@ from keras import layers
 
 EMNIST_URL = "https://biometrics.nist.gov/cs_links/EMNIST/gzip.zip"
 DATASETS = {
-    # box = size of the character inside the 28x28 image, as in the original dataset
-    "mnist": {"classes": "0123456789", "box": 20},
+    # box = size of the character inside the 28x28 image, as in the original dataset.
+    # min_ink = thicken thinner strokes up to this share of the image (tuned on real photos;
+    # EMNIST strokes are thicker than MNIST ones).
+    "mnist": {"classes": "0123456789", "box": 20, "min_ink": 0.05},
     # EMNIST "balanced": lowercase letters that look like their capital (c, o, s...) are merged into it.
-    "emnist": {"classes": "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabdefghnqrt", "box": 24},
+    "emnist": {"classes": "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabdefghnqrt", "box": 24, "min_ink": 0.15},
 }
 
 

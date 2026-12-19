@@ -105,7 +105,7 @@ def find_lines(ink):
         line.sort(key=lambda b: b[2])
         crops = []
         for i, b in enumerate(line):
-            if i and b[2] - line[i - 1][3] > 0.45 * size:
+            if i and b[2] - line[i - 1][3] > 0.3 * size:
                 crops.append(None)  # word gap
             region = labels[b[0]:b[1], b[2]:b[3]]
             crops.append(np.where(np.isin(region, list(b[4])), ink[b[0]:b[1], b[2]:b[3]], 0))
@@ -113,8 +113,9 @@ def find_lines(ink):
     return out
 
 
-def to_input(crop, box):
+def to_input(crop, data):
     """Fit one character into a 28x28 image like the training data: white on black, centred."""
+    box, min_ink = DATASETS[data]["box"], DATASETS[data]["min_ink"]
     side = max(crop.shape)
     sq = np.zeros((side, side), "float32")
     top, left = (side - crop.shape[0]) // 2, (side - crop.shape[1]) // 2
@@ -124,7 +125,7 @@ def to_input(crop, box):
     out[m:m + box, m:m + box] = tf.image.resize(sq[..., None], (box, box), antialias=True).numpy()[..., 0]
     out /= max(out.max(), 1e-6)
     for _ in range(2):  # thin pen strokes shrink to faint lines; thicken them to training-data width
-        if (out > 0.3).mean() >= 0.12:
+        if (out > 0.3).mean() >= min_ink:
             break
         p = np.pad(out, 1)
         out = np.max([p[i:i + 28, j:j + 28] for i in range(3) for j in range(3)], axis=0)
@@ -148,13 +149,13 @@ def show(img, probs, classes, label=None):
 
 def read_image(path, model, data):
     """Print the text found in one image (or the character with its drawing if there is only one)."""
-    classes, box = DATASETS[data]["classes"], DATASETS[data]["box"]
+    classes = DATASETS[data]["classes"]
     lines = find_lines(read_ink(path))
     crops = [c for line in lines for c in line if c is not None]
     if not crops:
         print("  no writing found\n")
         return
-    imgs = np.stack([to_input(c, box) for c in crops])
+    imgs = np.stack([to_input(c, data) for c in crops])
     probs = model.predict(imgs, verbose=0)
     if len(crops) == 1:
         show(imgs[0], probs[0], classes)

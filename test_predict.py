@@ -28,7 +28,7 @@ def save(page):
 def read(path):
     lines = find_lines(read_ink(path))
     crops = [c for line in lines for c in line if c is not None]
-    labels = iter(model.predict(np.stack([to_input(c, 20) for c in crops]), verbose=0).argmax(axis=1)) if crops else None
+    labels = iter(model.predict(np.stack([to_input(c, "mnist") for c in crops]), verbose=0).argmax(axis=1)) if crops else None
     return ["".join(" " if c is None else str(next(labels)) for c in line) for line in lines]
 
 
